@@ -240,3 +240,50 @@ Static CT chunks the log into “tiles” of 256 entries. If the pool is flushed
 partial-aftersun is a command designed to run as a cronjob which deletes superfluous partial tiles from a local storage backend, freeing up space. It reads the Sunlight config file directly, and has a number of safety measures to avoid deleting the wrong tiles.
 
 The Tuscolo public configs include [an example of how to schedule it with systemd timers](https://config.sunlight.geomys.org/#%2fetc%2fsystemd%2fsystem%2fpartial-aftersun.service).
+
+## Operating a rearwindow Post-Quantum Opt-Out Certificate authority
+
+rearwindow is a CA for Post-Quantum Opt-Out Certificates. Allowlisted submitters send it precertificates over the RFC 6962 `add-pre-chain` endpoint, like they would to a CT log. It sequences a [Merkle Tree Certificate](https://datatracker.ietf.org/doc/draft-ietf-plants-merkle-tree-certs/) for each in a [c2sp.org/mtc-tlog](https://c2sp.org/mtc-tlog) issuance log, gets the new entries cosigned by a [c2sp.org/tlog-mirror](https://c2sp.org/tlog-mirror), and responds with the certificate in the encoding of the Embedded Alternate Issuer Certificates Internet-Draft. The response is shaped like an SCT, but in place of the signature it has the `TransItem` to add to the SCT list of the final certificate.
+
+```
+go install filippo.io/sunlight/cmd/...@latest
+rearwindow -c rearwindow.yaml
+```
+
+The full docs for the configuration file are on the Config and LogConfig types of `cmd/rearwindow`. The global lock backend, the storage backends, and the accepted roots are configured like in Sunlight.
+
+```yaml
+listen:
+  - ":443"
+acme:
+  cache: /var/db/rearwindow/autocert
+checkpoints: /tank/shared/checkpoints.db
+logs:
+  - shortname: example1
+    caid: "32473.1"
+    lognumber: 1
+    inception: 2026-12-01
+    submissionprefix: https://rearwindow.example/example1
+    monitoringprefix: https://example1.mon.rearwindow.example
+    submitters: /etc/rearwindow/submitters.pem
+    secret: /etc/rearwindow/ca.seed.bin
+    localdirectory: /tank/logs/example1
+```
+
+rearwindow terminates TLS itself, with a certificate it obtains over ACME for the hosts of the submission prefixes, because it authenticates submitters by their TLS client certificate.
+
+`caid` is the trust anchor ID of the CA, as the arcs of its OID under `1.3.6.1.4.1`, and `lognumber` is the number of the log among the logs of the CA. The certificates have the CA ID as their issuer and the log number and index of their entry as their serial number, and the origin of the log is `oid/1.3.6.1.4.1.<caid>.0.<lognumber>`.
+
+`secret` is the seed of the ML-DSA-44 key of the CA, with which it cosigns its logs. The logs of a CA share the same seed. To generate it or display the public key, run
+
+```
+sunlight-keygen -f ca.seed.bin -witness oid/1.3.6.1.4.1.<caid>
+```
+
+`submitters` is a PEM file of the TLS client certificates that can use `add-pre-chain`. A submitter must present one of them, with an ML-DSA key and within its validity period, over TLS 1.3 with a post-quantum key exchange. Only the certificate itself is checked, not who issued it. Precertificates must chain to one of the accepted roots, not be CA certificates, have a notBefore within 48 hours of the current time, and be valid for no longer than the Baseline Requirements allow.
+
+The mirrors come from the `cosigners.json` and `cosigners.pem` of the Chrome Quantum-resistant Root Store, or from the HTTPS URL prefix or directory set as `cosigners`. They are the ones in the same realm as the CA, which must be listed as an issuer. A mirror that has the operator of the CA gets a copy of the log, but is never the cosigner. Every sequencing period, the pool of submissions is sequenced and submitted to all the mirrors at once, and the first Usable mirror to cosign the two subtrees that cover the new entries is the cosigner of their certificates. A mirror that is still busy with an earlier pool gets the latest one when it is done. If no mirror cosigns, the submissions fail and their entries stay in the log without a certificate.
+
+Submitters, roots, and mirrors are loaded at startup, every 15 minutes, and on SIGHUP.
+
+The log is stored as [c2sp.org/tlog-tiles](https://c2sp.org/tlog-tiles) in the S3 bucket or local directory, which rearwindow doesn't serve. Nothing else is stored: entries are not deduplicated, and a certificate can only be obtained from the response to its submission.

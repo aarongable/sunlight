@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{{ .Title }}</title>
+
+    <style>
+        .container {
+            width: auto;
+            max-width: 700px;
+            padding: 0 15px;
+            margin: 80px auto;
+        }
+
+        body {
+            font-family: sans-serif;
+            line-height: 1.4;
+        }
+
+        code {
+            -webkit-font-smoothing: antialiased;
+        }
+
+        pre code {
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+    </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>{{ .Title }}</h1>
+
+    <p>
+      This is a rearwindow Post-Quantum Opt-Out Certificate authority, built on
+      <a href="https://sunlight.dev">Sunlight</a>. It issues
+      <a href="https://datatracker.ietf.org/doc/draft-ietf-plants-merkle-tree-certs/">Merkle Tree Certificates</a>
+      for the precertificates that its submitters send to it, to be embedded in
+      their final certificates.
+
+    <p>
+      <a href="/metrics">Metrics</a> are available.
+
+    <hr>
+
+    <p>
+      The following issuance logs are active.
+
+    {{ range .Logs }}
+
+    <h2>{{ .Name }}</h2>
+
+    <p>
+      CA ID: <code>{{ .CA }}</code><br>
+      Log number: <code>{{ .LogNumber }}</code><br>
+      CA key ID: <code>{{ .KeyID }}</code><br>
+      Monitoring prefix: <code>{{ .MonitoringPrefix }}</code><br>
+      Submission prefix: <code>{{ .SubmissionPrefix }}</code><br>
+      Links: <a href="{{ .MonitoringPrefix }}checkpoint">checkpoint</a>
+        <a href="data:application/octet-stream;base64,{{ .PublicKeyBase64 }}"
+            download="{{ .ShortName }}.der">key</a>
+        <a href="{{ .SubmissionPrefix }}ct/v1/get-roots">get-roots</a><br>
+      Ratelimit: {{ if .RateLimit }}{{ .RateLimit }} submissions/s{{ else }}none{{ end }}<br>
+      CA cosigner verifier key:
+
+    <pre><code>{{ .VerifierKey }}</code></pre>
+
+    <pre><code>{{ .PublicKeyPEM }}</code></pre>
+
+    <p>
+      Mirrors:
+      <ul>
+        {{ range .Mirrors }}
+        <li><code>{{ .ID }}</code> at <code>{{ .SubmissionPrefix }}</code>
+          {{- if .SubmitOnly }} (not a cosigner){{ end }}</li>
+        {{ end }}
+      </ul>
+
+    <p>
+      Submitters, by the SHA-256 fingerprint of their certificate:
+      <ul>
+        {{ range .Submitters }}
+        <li><code>{{ fingerprint . }}</code> ({{ .Subject }})</li>
+        {{ end }}
+      </ul>
+
+    {{ end }}
+  </div>
+</body>
+
+</html>
