@@ -18,6 +18,7 @@ import (
 	"filippo.io/sunlight/chain"
 	"filippo.io/sunlight/internal/clientaddr"
 	"filippo.io/sunlight/internal/reused"
+	"filippo.io/sunlight/internal/tilelog"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
@@ -146,7 +147,7 @@ func (l *Log) addChainOrPreChain(ctx context.Context, reqBody io.ReadCloser, use
 	if err != nil {
 		// The reason for the rejection is the subcategory of the error.
 		if e, ok := errors.AsType[*chain.Error](err); ok {
-			err = categoryError{category: e.Reason, err: err}
+			err = tilelog.WithCategory(e.Reason, err)
 		}
 		return nil, http.StatusBadRequest, fmtErrorf("invalid chain: %w", err)
 	}

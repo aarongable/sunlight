@@ -130,7 +130,7 @@ func (l *Log) cacheGet(leaf *PendingLogEntry) (*sunlight.LogEntry, error) {
 			// An operator might DROP the legacy table while the log is running
 			// (but note that this is a long write tx, so it will probably stall
 			// submissions). If it's gone, disable the fallback. (cacheGet runs
-			// under l.poolMu to use cacheRead already.)
+			// with l.pools locked to use cacheRead already.)
 			if exists, checkErr := cacheLegacy(l.cacheRead); checkErr != nil || exists {
 				return nil, err
 			}
