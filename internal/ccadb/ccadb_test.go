@@ -1,6 +1,10 @@
-package main
+package ccadb_test
 
-import "testing"
+import (
+	"testing"
+
+	"filippo.io/sunlight/internal/ccadb"
+)
 
 func TestCCADBRoots(t *testing.T) {
 	t.Run("Prod", func(t *testing.T) {
@@ -14,7 +18,7 @@ func TestCCADBRoots(t *testing.T) {
 }
 
 func testCCADBRoots(t *testing.T, url string) {
-	certs, err := CCADBRoots(t.Context(), url)
+	certs, err := ccadb.Roots(t.Context(), url)
 	if err != nil {
 		t.Fatalf("failed to load CCADB roots: %v", err)
 	}
